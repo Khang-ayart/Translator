@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QT → Viết lại bằng Gemini</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1a56db">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1f2328;--mut:#6b7280;--line:#e3e1da;--acc:#1a56db;--ok:#15803d;--warn:#b45309;--err:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#16181b;--card:#1f2226;--ink:#e8e8e6;--mut:#9aa0a6;--line:#33373c;--acc:#6ea0ff;--ok:#16a34a;--warn:#d97706;--err:#ef4444}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:14px}
+h1{font-size:20px;margin:4px 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+section>h2{font-size:15px;margin:0 0 8px}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+label.chk{display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:10px}
+input,select,textarea,button{font:inherit;color:inherit}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:transparent}
+textarea{min-height:90px;resize:vertical}
+button{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:transparent;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.row>*{flex:1 1 110px}
+.row>button{flex:0 0 auto}
+.mut{color:var(--mut);font-size:13px;margin:6px 0 0}
+a{color:var(--acc)}
+#grid{display:flex;flex-wrap:wrap;gap:4px;max-height:240px;overflow:auto;margin-top:10px}
+.c{min-width:40px;padding:3px 6px;font-size:12px;border-radius:6px;border:1px solid var(--line)}
+.c.done{background:var(--ok);color:#fff;border-color:var(--ok)}
+.c.warn{background:var(--warn);color:#fff;border-color:var(--warn)}
+.c.error{background:var(--err);color:#fff;border-color:var(--err)}
+.c.running{outline:2px solid var(--acc);animation:pl 1s infinite}
+@keyframes pl{50%{opacity:.5}}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:10px 0 4px}
+.bar>i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+#log{font:12px/1.5 ui-monospace,Menlo,monospace;max-height:150px;overflow:auto;white-space:pre-wrap;color:var(--mut)}
+#ed{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;padding:10px;overflow:auto;z-index:9}
+#ed>div{background:var(--card);max-width:920px;margin:0 auto;border-radius:12px;padding:14px}
+#ed textarea{min-height:220px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.stat{font-size:14px;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>QT → Viết lại bằng Gemini</h1>
+
+<section>
+  <h2>1. Gemini API key</h2>
+  <label for="key">API key — <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">bấm vào đây để lấy key miễn phí ở Google AI Studio ↗</a></label>
+  <div class="row">
+    <input id="key" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false">
+    <button id="showKey" type="button">Hiện</button>
+    <button id="testKey" type="button">Thử key</button>
+  </div>
+  <p class="mut">Key chỉ lưu trong trình duyệt của bạn và chỉ gửi tới Google. Với free tier, Google có thể dùng nội dung bạn gửi để cải thiện sản phẩm.</p>
+  <div class="row">
+    <div><label for="model">Model</label><input id="model" type="text" list="models" spellcheck="false"><datalist id="models"><option value="gemini-3.6-flash"><option value="gemini-3.7-flash"><option value="gemini-3.1-flash-lite"><option value="gemini-2.5-flash"><option value="gemini-2.5-flash-lite"></datalist></div>
+    <div><label for="delay">Nghỉ giữa request (giây)</label><input id="delay" type="number" min="0" step="0.5"></div>
+    <div><label for="chunk">Cỡ mỗi lượt gửi (ký tự)</label><input id="chunk" type="number" min="500" step="100"></div>
+    <div><label for="temp">Temperature</label><input id="temp" type="number" min="0" max="2" step="0.1"></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="nsfw"> Tắt bộ lọc an toàn chỉnh được (BLOCK_NONE) — một số nhóm vẫn luôn bị Google chặn</label>
+  <p class="mut" id="keyMsg"></p>
+</section>
+
+<section>
+  <h2>2. Truyện đã QT</h2>
+  <input id="file" type="file" accept=".epub,.txt">
+  <p class="mut" id="info">Chưa có truyện. Chọn file .epub hoặc .txt.</p>
+  <div class="row" style="margin-top:8px">
+    <button id="expP" type="button">Lưu file tiến độ (.json)</button>
+    <button id="impP" type="button">Nạp file tiến độ</button>
+    <input id="impF" type="file" accept=".json" hidden>
+    <button id="clr" type="button">Xóa truyện</button>
+  </div>
+</section>
+
+<section>
+  <h2>3. Thuật ngữ và prompt</h2>
+  <label for="gloss">Bảng thuật ngữ — mỗi dòng <code>bản QT=bản chuẩn</code> (ví dụ <code>Diệp Phàm=Diệp Phàm</code>, <code>tiểu muội=muội muội</code>). Chỉ dòng nào xuất hiện trong đoạn đang gửi mới được đưa vào.</label>
+  <textarea id="gloss" spellcheck="false" placeholder="Dán Names.txt / danh xưng ở đây"></textarea>
+  <label for="sys">Prompt hệ thống</label>
+  <textarea id="sys" spellcheck="false"></textarea>
+  <div style="margin-top:8px"><button id="resetSys" type="button">Đặt lại prompt mặc định</button></div>
+</section>
+
+<section>
+  <h2>4. Viết lại</h2>
+  <div class="row">
+    <div><label for="rf">Từ chương</label><input id="rf" type="number" min="1" value="1"></div>
+    <div><label for="rt">Đến chương</label><input id="rt" type="number" min="1" value="1"></div>
+    <button id="go" class="p" type="button">Bắt đầu / Tiếp tục</button>
+    <button id="stop" type="button" disabled>Dừng</button>
+  </div>
+  <div class="bar"><i id="barI"></i></div>
+  <div class="stat" id="status">Chưa chạy.</div>
+  <p class="mut">Chương đã xong sẽ được bỏ qua. Nếu hết quota giữa chừng, tiến độ vẫn được lưu — hôm sau bấm lại để chạy tiếp. Bấm vào số chương để xem và sửa tay.</p>
+  <div id="grid"></div>
+  <p class="mut">Xám: chưa làm · Xanh: xong · Vàng: xong nhưng có đoạn bị chặn nên giữ bản QT</p>
+</section>
+
+<section>
+  <h2>5. Xuất và ghép epub</h2>
+  <div class="row">
+    <div><label for="bname">Tên sách</label><input id="bname" type="text"></div>
+    <div><label for="ef">Từ chương</label><input id="ef" type="number" min="1" value="1"></div>
+    <div><label for="et">Đến chương</label><input id="et" type="number" min="1" value="1"></div>
+    <div><label for="raw">Chương chưa viết lại</label><select id="raw"><option value="skip">Bỏ qua</option><option value="qt">Giữ bản QT</option></select></div>
+    <button id="exp" class="p" type="button">Xuất epub</button>
+  </div>
+  <p class="mut" id="expHint"></p>
+  <label for="mf" style="margin-top:14px">Ghép nhiều file epub đã xuất thành một (xếp theo số chương)</label>
+  <div class="row">
+    <input id="mf" type="file" accept=".epub" multiple>
+    <button id="merge" type="button">Ghép</button>
+  </div>
+</section>
+
+<section><h2>Nhật ký</h2><div id="log"></div></section>
+</main>
+
+<div id="ed"><div>
+  <h2 id="edT" style="margin:0 0 6px;font-size:16px"></h2>
+  <p class="mut" id="edW"></p>
+  <div class="cols">
+    <div><label for="edSrc">Bản QT gốc</label><textarea id="edSrc" spellcheck="false"></textarea></div>
+    <div><label for="edOut">Bản viết lại</label><textarea id="edOut" spellcheck="false"></textarea></div>
+  </div>
+  <p class="mut">Các đoạn cách nhau bằng một dòng trống. Dòng đầu là tiêu đề chương.</p>
+  <div class="row" style="margin-top:10px">
+    <button id="edSave" class="p" type="button">Lưu</button>
+    <button id="edRe" type="button">Viết lại chương này</button>
+    <button id="edClose" type="button">Đóng</button>
+  </div>
+</div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const enc=new TextEncoder(),dec=new TextDecoder();
+const kerr=(kind,msg)=>Object.assign(new Error(msg),{kind});
+const sleep=(ms,sig)=>new Promise((res,rej)=>{
+  if(sig&&sig.aborted)return rej(kerr('abort','Đã dừng'));
+  const t=setTimeout(res,ms);
+  if(sig)sig.addEventListener('abort',()=>{clearTimeout(t);rej(kerr('abort','Đã dừng'))},{once:true});
+});
+const log=m=>{const l=$('log');l.textContent+=new Date().toLocaleTimeString('vi-VN')+'  '+m+'\n';l.scrollTop=l.scrollHeight};
+
+/* ---------- IndexedDB (lưu tiến độ) ---------- */
+let _db=null,dbOK=true;
+const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('qtdich',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function kv(mode,fn){
+  _db=_db||await openDB();
+  return new Promise((res,rej)=>{
+    const tx=_db.transaction('kv',mode),st=tx.objectStore('kv');let out;
+    const rq=fn(st);if(rq)rq.onsuccess=()=>{out=rq.result};
+    tx.oncomplete=()=>res(out);tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error);
+  });
+}
+const kvGet=k=>kv('readonly',s=>s.get(k));
+const kvSet=(k,v)=>kv('readwrite',s=>s.put(v,k));
+const kvRange=(a,b)=>kv('readonly',s=>s.getAll(IDBKeyRange.bound(a,b)));
+const kvDelRange=(a,b)=>kv('readwrite',s=>s.delete(IDBKeyRange.bound(a,b)));
+const ck=i=>'ch:'+String(i).padStart(6,'0');
+async function safe_(fn){try{await fn()}catch(e){if(dbOK){dbOK=false;log('⚠ Không lưu được vào trình duyệt: '+(e&&e.message||e))}}}
+const saveCh=ch=>safe_(()=>kvSet(ck(ch.i),ch));
+const saveMeta=()=>safe_(()=>kvSet('meta',S.meta));
+let _t=null;const persistSet=()=>{clearTimeout(_t);_t=setTimeout(()=>safe_(()=>kvSet('set',S.set)),400)};
+
+/* ---------- ZIP (đọc + ghi, không cần thư viện) ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+async function inflateRaw(u8){
+  const s=new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function zipRead(buf){
+  const v=new DataView(buf),u=new Uint8Array(buf);let e=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65600);i--){if(v.getUint32(i,true)===0x06054b50){e=i;break}}
+  if(e<0)throw new Error('Không phải file zip/epub hợp lệ');
+  const n=v.getUint16(e+10,true);let p=v.getUint32(e+16,true);const m=new Map();
+  for(let k=0;k<n;k++){
+    if(v.getUint32(p,true)!==0x02014b50)break;
+    const meth=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),el=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),lo=v.getUint32(p+42,true);
+    m.set(dec.decode(u.subarray(p+46,p+46+nl)),{meth,cs,lo});
+    p+=46+nl+el+cl;
+  }
+  return{async read(name){
+    const f=m.get(name);if(!f)return null;
+    const ln=v.getUint16(f.lo+26,true),le=v.getUint16(f.lo+28,true),s=f.lo+30+ln+le,raw=u.subarray(s,s+f.cs);
+    return f.meth===0?raw:await inflateRaw(raw);
+  }};
+}
+function zipWrite(files){
+  const parts=[],cd=[];let off=0;const d=new Date();
+  const time=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),date=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  for(const f of files){
+    const nm=enc.encode(f.name),crc=crc32(f.data),sz=f.data.length;
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(10,time,true);lh.setUint16(12,date,true);
+    lh.setUint32(14,crc,true);lh.setUint32(18,sz,true);lh.setUint32(22,sz,true);lh.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(lh.buffer),nm,f.data);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(12,time,true);ch.setUint16(14,date,true);
+    ch.setUint32(16,crc,true);ch.setUint32(20,sz,true);ch.setUint32(24,sz,true);ch.setUint16(28,nm.length,true);ch.setUint32(42,off,true);
+    cd.push(new Uint8Array(ch.buffer),nm);
+    off+=30+nm.length+sz;
+  }
+  let cds=0;for(const p of cd)cds+=p.length;
+  const e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cds,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cd,new Uint8Array(e.buffer)],{type:'application/epub+zip'});
+}
+
+/* ---------- Đọc epub / txt ---------- */
+function resolvePath(base,href){
+  href=href.split('#')[0];const o=[];
+  for(const p of (base+href).split('/')){if(p==='..')o.pop();else if(p&&p!=='.')o.push(p)}
+  return o.join('/');
+}
+async function parseEpub(buf){
+  const z=await zipRead(buf),P=new DOMParser();
+  const rt=async n=>{let d=await z.read(n);if(!d){try{d=await z.read(decodeURIComponent(n))}catch(e){}}return d?dec.decode(d).replace(/^﻿/,''):null};
+  const cont=await rt('META-INF/container.xml');if(!cont)throw new Error('Epub thiếu container.xml');
+  const opfPath=P.parseFromString(cont,'application/xml').querySelector('rootfile').getAttribute('full-path');
+  const opf=P.parseFromString(await rt(opfPath),'application/xml');
+  const base=opfPath.includes('/')?opfPath.slice(0,opfPath.lastIndexOf('/')+1):'';
+  const man={};opf.querySelectorAll('manifest > item').forEach(i=>{man[i.getAttribute('id')]=i.getAttribute('href')});
+  const tEl=opf.getElementsByTagNameNS('*','title')[0];
+  const chapters=[];
+  for(const ir of opf.querySelectorAll('spine > itemref')){
+    const href=man[ir.getAttribute('idref')];if(!href)continue;
+    const html=await rt(resolvePath(base,href));if(!html)continue;
+    let doc=P.parseFromString(html,'application/xhtml+xml');
+    if(doc.querySelector('parsererror'))doc=P.parseFromString(html,'text/html');
+    const body=doc.querySelector('body');if(!body)continue;
+    const els=[...body.querySelectorAll('h1,h2,h3,h4,h5,h6,p')].filter(e=>!e.parentElement.closest('p'));
+    let paras=[],firstHead=false;
+    for(const e of els){
+      const t=e.textContent.replace(/\s+/g,' ').trim();if(!t)continue;
+      if(!paras.length&&/^h[1-6]$/i.test(e.tagName))firstHead=true;
+      paras.push(t);
+    }
+    if(!paras.length)paras=body.textContent.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+    if(paras.join('').length<30)continue;
+    const mi=doc.querySelector('meta[name="qt:index"]');
+    chapters.push({paras,firstHead,qi:mi?parseInt(mi.getAttribute('content'),10):null});
+  }
+  return{title:tEl?tEl.textContent.trim():'',chapters};
+}
+function parseTxt(text){
+  const lines=text.replace(/\r/g,'').split('\n').map(s=>s.trim()).filter(Boolean);
+  const re=/^(第\s*[0-9零一二三四五六七八九十百千两]+\s*[章节回卷]|chương\s*\d+|chapter\s*\d+|quyển\s*\d+|hồi\s*\d+)/i;
+  const heads=[];lines.forEach((l,i)=>{if(l.length<120&&re.test(l))heads.push(i)});
+  const chs=[];
+  if(heads.length>=2){
+    const pre=lines.slice(0,heads[0]);if(pre.join('').length>200)chs.push(['Mở đầu',...pre]);
+    heads.forEach((h,k)=>chs.push(lines.slice(h,k+1<heads.length?heads[k+1]:lines.length)));
+  }else{
+    let cur=[],len=0,n=1;
+    for(const l of lines){cur.push(l);len+=l.length;if(len>5000){chs.push(['Phần '+n++,...cur]);cur=[];len=0}}
+    if(cur.length)chs.push(['Phần '+n,...cur]);
+  }
+  return chs;
+}
+function decodeText(buf){
+  const u=new Uint8Array(buf);
+  if(u[0]===0xFF&&u[1]===0xFE)return new TextDecoder('utf-16le').decode(u);
+  if(u[0]===0xFE&&u[1]===0xFF)return new TextDecoder('utf-16be').decode(u);
+  return dec.decode(u).replace(/^﻿/,'');
+}
+
+/* ---------- Ghi epub ---------- */
+const X=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const uuid=()=>'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
+function buildEpub(title,items){ // items: [{n, paras:[tiêu đề, ...]}]
+  const id='urn:uuid:'+uuid(),F=[],add=(n,s)=>F.push({name:n,data:enc.encode(s)});
+  const fn=it=>'ch'+String(it.n).padStart(5,'0')+'.xhtml';
+  add('mimetype','application/epub+zip');
+  add('META-INF/container.xml','<?xml version="1.0"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
+  add('OEBPS/style.css','body{line-height:1.6;margin:1em}h2{text-align:center;margin:1.2em 0}p{margin:.6em 0;text-indent:1.5em}');
+  for(const it of items)add('OEBPS/'+fn(it),
+    '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="vi" lang="vi"><head><meta charset="utf-8"/><title>'+X(it.paras[0])+'</title><meta name="qt:index" content="'+it.n+'"/><link rel="stylesheet" type="text/css" href="style.css"/></head><body>\n<h2>'+X(it.paras[0])+'</h2>\n'+
+    it.paras.slice(1).map(p=>'<p>'+X(p).replace(/\n/g,'<br/>')+'</p>').join('\n')+'\n</body></html>');
+  add('OEBPS/nav.xhtml','<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="vi"><head><meta charset="utf-8"/><title>Mục lục</title></head><body><nav epub:type="toc" id="toc"><h1>Mục lục</h1><ol>\n'+
+    items.map(it=>'<li><a href="'+fn(it)+'">'+X(it.paras[0])+'</a></li>').join('\n')+'\n</ol></nav></body></html>');
+  add('OEBPS/toc.ncx','<?xml version="1.0" encoding="utf-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="'+id+'"/></head><docTitle><text>'+X(title)+'</text></docTitle><navMap>\n'+
+    items.map((it,k)=>'<navPoint id="n'+(k+1)+'" playOrder="'+(k+1)+'"><navLabel><text>'+X(it.paras[0])+'</text></navLabel><content src="'+fn(it)+'"/></navPoint>').join('\n')+'\n</navMap></ncx>');
+  add('OEBPS/content.opf','<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bid">'+id+'</dc:identifier><dc:title>'+X(title)+'</dc:title><dc:language>vi</dc:language><meta property="dcterms:modified">'+new Date().toISOString().replace(/\.\d+Z$/,'Z')+'</meta></metadata><manifest>\n<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>\n<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>\n<item id="css" href="style.css" media-type="text/css"/>\n'+
+    items.map((it,k)=>'<item id="c'+(k+1)+'" href="'+fn(it)+'" media-type="application/xhtml+xml"/>').join('\n')+'\n</manifest><spine toc="ncx">\n'+
+    items.map((it,k)=>'<itemref idref="c'+(k+1)+'"/>').join('\n')+'\n</spine></package>');
+  return zipWrite(F);
+}
+function dl(blob,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);
+}
+const fname=s=>(s.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,80)||'truyen');
+
+/* ---------- Gemini ---------- */
+const DEFAULT_SYS='Bạn là biên tập viên truyện tiếng Việt. Đầu vào là bản convert (QT) thô của truyện tiếng Trung: câu cú lủng củng, nhiều từ Hán Việt, trật tự từ sai. '+
+'Hãy viết lại thành văn tiếng Việt tự nhiên, mượt, đúng ngữ pháp, giữ nguyên ý nghĩa, tình tiết, cảm xúc và mức độ miêu tả của nguyên tác (kể cả các cảnh nhạy cảm hoặc bạo lực — không tự ý lược bỏ, làm nhẹ hay thêm nội dung). '+
+'Giữ nhất quán tên nhân vật, địa danh, công pháp, danh xưng và cách xưng hô theo bảng thuật ngữ nếu có. Không giải thích, không chú thích. '+
+'Giữ nguyên số đoạn: trả về mảng JSON có đúng số chuỗi bằng số đoạn đầu vào, mỗi chuỗi là bản viết lại của đoạn tương ứng, không gộp hay tách đoạn.';
+const S={set:{key:'',model:'gemini-3.6-flash',delay:4,chunk:2500,temp:0.7,nsfw:true,glossary:'',sys:DEFAULT_SYS},meta:null,chs:[],run:null,ed:null,gl:[]};
+
+async function gemini(sys,user,sig){
+  const s=S.set;
+  if(!s.key)throw kerr('fatal','Chưa nhập API key');
+  const url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(s.model.trim())+':generateContent?key='+encodeURIComponent(s.key.trim());
+  const body={systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:user}]}],
+    generationConfig:{temperature:+s.temp,maxOutputTokens:16384,responseMimeType:'application/json',responseSchema:{type:'ARRAY',items:{type:'STRING'}}}};
+  if(s.nsfw)body.safetySettings=['HARM_CATEGORY_HARASSMENT','HARM_CATEGORY_HATE_SPEECH','HARM_CATEGORY_SEXUALLY_EXPLICIT','HARM_CATEGORY_DANGEROUS_CONTENT'].map(category=>({category,threshold:'BLOCK_NONE'}));
+  let r;
+  for(let a=0;;a++){
+    try{r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:sig})}
+    catch(e){
+      if(sig&&sig.aborted)throw kerr('abort','Đã dừng');
+      if(a>=3)throw kerr('retry','Lỗi mạng: '+e.message);
+      await sleep(3000*(a+1),sig);continue;
+    }
+    if(r.ok)break;
+    const t=await r.text();let msg=t;try{msg=JSON.parse(t).error.message}catch(e){}
+    if(r.status===429){
+      if(/PerDay|per\s*day/i.test(t))throw kerr('quota','Đã hết quota trong ngày của model này');
+      if(/limit:\s*0\b/.test(t))throw kerr('fatal','Model này không có quota free cho key của bạn — hãy đổi model');
+      if(a>=5)throw kerr('quota','Bị giới hạn tốc độ liên tục');
+      const m=t.match(/"retryDelay":\s*"(\d+(?:\.\d+)?)s"/),w=m?Math.ceil(+m[1])+2:30;
+      log('429 — chờ '+w+' giây rồi thử lại');await sleep(w*1000,sig);continue;
+    }
+    if(r.status>=500){if(a>=3)throw kerr('retry','Server Google lỗi '+r.status);await sleep(5000*(a+1),sig);continue}
+    if(r.status===404)throw kerr('fatal','Không tìm thấy model: '+msg);
+    throw kerr('fatal','Lỗi '+r.status+': '+msg);
+  }
+  const j=await r.json(),c=j.candidates&&j.candidates[0];
+  if(!c)throw kerr('blocked','Bị chặn: '+((j.promptFeedback&&j.promptFeedback.blockReason)||'không có kết quả'));
+  const fr=c.finishReason;
+  if(fr==='MAX_TOKENS')throw kerr('toolong','MAX_TOKENS');
+  if(fr&&fr!=='STOP')throw kerr('blocked','Bị chặn: '+fr);
+  const t=((c.content&&c.content.parts)||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+  if(!t.trim())throw kerr('blocked','Trả về rỗng');
+  return t;
+}
+function parseGloss(){
+  S.gl=[];
+  for(const ln of S.set.glossary.split('\n')){
+    const m=ln.trim();if(!m||m[0]==='#')continue;const i=m.indexOf('=');if(i<1)continue;
+    const k=m.slice(0,i).trim().toLowerCase();if(k)S.gl.push([k,m]);
+  }
+}
+function glossFor(text){
+  const lt=text.toLowerCase(),out=[];
+  for(const[k,l]of S.gl){if(lt.includes(k)){out.push(l);if(out.length>=150)break}}
+  return out;
+}
+async function askGemini(paras,ctx,sig){
+  const n=paras.length,gl=glossFor(paras.join('\n'));let u='';
+  if(gl.length)u+='[BẢNG THUẬT NGỮ — dùng đúng như sau]\n'+gl.join('\n')+'\n\n';
+  if(ctx&&ctx.length)u+='[ĐOẠN NGAY TRƯỚC, ĐÃ BIÊN TẬP — chỉ để tham khảo giọng văn và xưng hô, KHÔNG viết lại]\n'+ctx.join('\n')+'\n\n';
+  u+='[VĂN BẢN CẦN VIẾT LẠI — '+n+' đoạn. Trả về mảng JSON đúng '+n+' chuỗi theo thứ tự]\n'+paras.map((p,i)=>'<<'+(i+1)+'>> '+p).join('\n');
+  const raw=await gemini(S.set.sys,u,sig);
+  let arr;try{arr=JSON.parse(raw)}catch(e){throw kerr('format','JSON lỗi')}
+  if(!Array.isArray(arr))throw kerr('format','Kết quả không phải mảng');
+  arr=arr.map(x=>String(x).replace(/^\s*<<\d+>>\s*/,'').trim());
+  if(n===1){const t=arr.join(' ').trim();if(!t)throw kerr('format','Đoạn rỗng');return[t]}
+  if(arr.length!==n)throw kerr('format','Số đoạn lệch ('+arr.length+'/'+n+')');
+  if(arr.some(x=>!x))throw kerr('format','Có đoạn rỗng');
+  return arr;
+}
+async function rewriteParas(paras,ctx,sig){ // trả về mảng; null = không viết lại được đoạn đó
+  try{return await askGemini(paras,ctx,sig)}
+  catch(e){
+    if(!['blocked','format','toolong'].includes(e.kind))throw e;
+    if(paras.length===1){log('  đoạn bị bỏ qua ('+e.message+') — giữ bản QT');return[null]}
+    log('  chia nhỏ ('+e.message+')');
+    const mid=paras.length>>1,a=await rewriteParas(paras.slice(0,mid),ctx,sig);
+    const lastA=a.filter(x=>x!=null).slice(-2);
+    const b=await rewriteParas(paras.slice(mid),lastA.length?lastA:ctx,sig);
+    return a.concat(b);
+  }
+}
+async function runChapter(ch,sig){
+  const size=+S.set.chunk||2500,part=ch.part||{out:[],warn:[]};
+  let idx=part.out.length;
+  ch.status='running';paint(ch);
+  const tailOf=(out,warn)=>{const r=[];for(let k=out.length-1;k>=0&&r.length<2;k--){if(!(warn||[]).includes(k))r.unshift(out[k])}return r};
+  const prev=S.chs[ch.i-2],tail0=prev&&prev.out?tailOf(prev.out,prev.warn):[];
+  while(idx<ch.src.length){
+    let end=idx,len=0;
+    while(end<ch.src.length&&(end===idx||len+ch.src[end].length<=size)){len+=ch.src[end].length;end++}
+    const paras=ch.src.slice(idx,end);
+    const res=await rewriteParas(paras,part.out.length?tailOf(part.out,part.warn):tail0,sig);
+    res.forEach((t,j)=>{if(t==null){part.out.push(paras[j]);part.warn.push(idx+j)}else part.out.push(t)});
+    idx=end;ch.part=part;await saveCh(ch);
+    if(idx<ch.src.length)await sleep(S.set.delay*1000,sig);
+  }
+  ch.out=part.out;ch.warn=part.warn;ch.part=null;ch.status=part.warn.length?'warn':'done';
+  await saveCh(ch);paint(ch);
+}
+async function runList(list){
+  if(S.run||!list.length)return;
+  if(!S.set.key){setStatus('Hãy nhập API key ở mục 1.');return}
+  parseGloss();
+  const ac=new AbortController();S.run=ac;setRunning(true);let k=0;
+  try{
+    for(const ch of list){
+      setStatus('Đang viết lại chương '+ch.i+' ('+(k+1)+'/'+list.length+')');
+      try{await runChapter(ch,ac.signal)}catch(e){ch.status='pending';paint(ch);throw e}
+      k++;updateBar();suggest();
+      if(k<list.length)await sleep(S.set.delay*1000,ac.signal);
+    }
+    setStatus('Xong '+k+'/'+list.length+' chương. Có thể xuất epub ở mục 5.');
+  }catch(e){
+    if(e.kind==='abort')setStatus('Đã dừng. Tiến độ đã được lưu.');
+    else if(e.kind==='quota')setStatus('⚠ '+e.message+'. Tiến độ đã lưu — hôm sau (hoặc khi hết giới hạn) bấm Bắt đầu để chạy tiếp.');
+    else setStatus('⚠ '+e.message);
+    log('Dừng: '+e.message);
+  }finally{S.run=null;setRunning(false);updateBar();suggest()}
+}
+
+/* ---------- Giao diện ---------- */
+const isDone=c=>c.status==='done'||c.status==='warn';
+function setStatus(t){$('status').textContent=t}
+function setRunning(r){$('go').disabled=r;$('stop').disabled=!r;$('file').disabled=r}
+function updateBar(){
+  const n=S.chs.length,d=S.chs.filter(isDone).length,w=S.chs.filter(c=>c.status==='warn').length;
+  $('barI').style.width=(n?d/n*100:0)+'%';
+  $('info').textContent=n?((S.meta&&S.meta.name||'Truyện')+' — '+n+' chương · xong '+d+(w?' (có '+w+' chương cảnh báo)':'')):'Chưa có truyện. Chọn file .epub hoặc .txt.';
+}
+function paint(ch){const b=$('grid').children[ch.i-1];if(b)b.className='c '+ch.status}
+function renderGrid(){
+  const g=$('grid');g.textContent='';
+  for(const c of S.chs){
+    const b=document.createElement('button');b.type='button';b.className='c '+c.status;b.textContent=c.i;b.title=c.src[0]||'';
+    b.onclick=()=>openEd(c.i);g.appendChild(b);
+  }
+  const n=S.chs.length;$('rf').max=$('rt').max=$('ef').max=$('et').max=n||1;
+  $('rf').value=1;$('rt').value=n||1;$('bname').value=(S.meta&&S.meta.name)||'';
+  updateBar();suggest();
+}
+function suggest(){
+  const n=S.chs.length;if(!n)return;
+  const from=Math.min(((S.meta&&S.meta.exportedTo)||0)+1,n);let k=from;
+  while(S.chs[k-1]&&isDone(S.chs[k-1]))k++;
+  $('ef').value=from;$('et').value=Math.max(from,k-1);
+  $('expHint').textContent=(S.meta&&S.meta.exportedTo)?('Đã xuất tới chương '+S.meta.exportedTo+'. Khoảng gợi ý: các chương xong liền nhau kể từ chương '+from+'.'):'Khoảng gợi ý: các chương đã xong liền nhau từ đầu.';
+}
+const splitP=t=>t.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean);
+function openEd(i){
+  const ch=S.chs[i-1];S.ed=ch;
+  $('edT').textContent='Chương '+i+': '+(ch.src[0]||'');
+  $('edSrc').value=ch.src.join('\n\n');$('edOut').value=ch.out?ch.out.join('\n\n'):'';
+  $('edW').textContent=ch.warn&&ch.warn.length?('Có '+ch.warn.length+' đoạn không viết lại được (giữ bản QT): đoạn '+ch.warn.map(x=>x+1).join(', ')):'';
+  $('ed').style.display='block';
+}
+const closeEd=()=>{$('ed').style.display='none';S.ed=null};
+
+async function loadProject(list,name,extra){
+  await safe_(()=>kvDelRange('ch:','ch;'));
+  S.chs=list.map((p,k)=>extra&&extra[k]?extra[k]:{i:k+1,src:p,out:null,warn:[],part:null,status:'pending'});
+  S.meta={name,exportedTo:0};
+  await safe_(()=>kv('readwrite',s=>{for(const c of S.chs)s.put(c,ck(c.i))}));
+  await saveMeta();renderGrid();setStatus('Đã nạp '+S.chs.length+' chương.');
+}
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  if(S.chs.length&&!confirm('Thay truyện hiện tại bằng file mới? Tiến độ cũ sẽ mất (hãy lưu file tiến độ nếu cần).')){e.target.value='';return}
+  try{
+    let list,name=f.name.replace(/\.[^.]+$/,'');
+    if(/\.epub$/i.test(f.name)){
+      const r=await parseEpub(await f.arrayBuffer());name=r.title||name;
+      list=r.chapters.map((c,k)=>c.firstHead?c.paras:['Chương '+(k+1),...c.paras]);
+    }else list=parseTxt(decodeText(await f.arrayBuffer()));
+    if(!list.length)throw new Error('Không tìm thấy nội dung chương nào');
+    await loadProject(list,name);log('Nạp '+f.name+': '+list.length+' chương');
+  }catch(err){setStatus('⚠ '+err.message);log('Lỗi nạp file: '+err.message)}
+  e.target.value='';
+};
+$('go').onclick=()=>{
+  const n=S.chs.length,from=Math.max(1,+$('rf').value||1),to=Math.min(n,+$('rt').value||n);
+  runList(S.chs.filter(c=>c.i>=from&&c.i<=to&&!isDone(c)));
+};
+$('stop').onclick=()=>{if(S.run)S.run.abort()};
+window.addEventListener('beforeunload',e=>{if(S.run){e.preventDefault();e.returnValue=''}});
+
+$('exp').onclick=async()=>{
+  const n=S.chs.length;if(!n){setStatus('Chưa có truyện để xuất.');return}
+  const from=Math.max(1,+$('ef').value||1),to=Math.min(n,+$('et').value||n),keep=$('raw').value==='qt';
+  const items=[];
+  for(const c of S.chs){if(c.i<from||c.i>to)continue;const p=c.out||(keep?c.src:null);if(p)items.push({n:c.i,paras:p})}
+  if(!items.length){setStatus('Không có chương nào trong khoảng này để xuất.');return}
+  const name=$('bname').value.trim()||(S.meta&&S.meta.name)||'Truyện';
+  dl(buildEpub(name+' ('+from+'-'+to+')',items),fname(name)+' - chương '+from+'-'+to+'.epub');
+  if(S.meta){S.meta.exportedTo=Math.max(S.meta.exportedTo||0,to);await saveMeta();suggest()}
+  log('Xuất '+items.length+' chương ('+from+'–'+to+')');setStatus('Đã xuất '+items.length+' chương.');
+};
+$('merge').onclick=async()=>{
+  const fs=[...$('mf').files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  if(fs.length<2){setStatus('Chọn ít nhất 2 file epub để ghép.');return}
+  try{
+    const map=new Map(),loose=[];let first='';
+    for(const f of fs){
+      const r=await parseEpub(await f.arrayBuffer());first=first||r.title;
+      for(const c of r.chapters){
+        const p=c.firstHead?c.paras:['Chương',...c.paras];
+        if(c.qi!=null){if(map.has(c.qi))log('Trùng chương '+c.qi+' — lấy bản ở '+f.name);map.set(c.qi,p)}else loose.push(p);
+      }
+    }
+    let mx=Math.max(0,...map.keys());for(const p of loose)map.set(++mx,p);
+    const items=[...map.keys()].sort((a,b)=>a-b).map(n=>({n,paras:map.get(n)}));
+    const name=$('bname').value.trim()||first.replace(/\s*\(\d+-\d+\)\s*$/,'')||'Truyện';
+    const lo=items[0].n,hi=items[items.length-1].n;
+    dl(buildEpub(name,items),fname(name)+' - chương '+lo+'-'+hi+'.epub');
+    setStatus('Đã ghép '+items.length+' chương từ '+fs.length+' file.');log('Ghép '+fs.length+' file → '+items.length+' chương');
+  }catch(err){setStatus('⚠ '+err.message)}
+};
+
+$('edClose').onclick=closeEd;
+$('edSave').onclick=async()=>{
+  const ch=S.ed;if(!ch)return;
+  const s=splitP($('edSrc').value);if(s.length)ch.src=s;
+  const o=splitP($('edOut').value);
+  if(o.length){ch.out=o;ch.warn=[];ch.part=null;ch.status='done'}else{ch.out=null;ch.part=null;ch.status='pending'}
+  await saveCh(ch);paint(ch);updateBar();suggest();closeEd();
+};
+$('edRe').onclick=async()=>{
+  const ch=S.ed;if(!ch||S.run)return;
+  const s=splitP($('edSrc').value);if(s.length)ch.src=s;
+  ch.out=null;ch.part=null;ch.warn=[];ch.status='pending';
+  await saveCh(ch);paint(ch);closeEd();runList([ch]);
+};
+$('expP').onclick=()=>{
+  const d={v:1,meta:S.meta,chs:S.chs,glossary:S.set.glossary,sys:S.set.sys};
+  dl(new Blob([JSON.stringify(d)],{type:'application/json'}),fname((S.meta&&S.meta.name)||'truyen')+' - tiến độ.json');
+};
+$('impP').onclick=()=>$('impF').click();
+$('impF').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.chs))throw new Error('File tiến độ không hợp lệ');
+    if(S.chs.length&&!confirm('Thay truyện hiện tại bằng file tiến độ này?')){e.target.value='';return}
+    await loadProject(d.chs.map(c=>c.src),(d.meta&&d.meta.name)||'Truyện',d.chs.map(c=>Object.assign(c,{status:c.status==='running'?'pending':c.status})));
+    S.meta=d.meta||S.meta;await saveMeta();
+    if(typeof d.glossary==='string'){S.set.glossary=d.glossary;$('gloss').value=d.glossary}
+    if(typeof d.sys==='string'&&d.sys){S.set.sys=d.sys;$('sys').value=d.sys}
+    persistSet();renderGrid();log('Nạp tiến độ: '+S.chs.length+' chương');
+  }catch(err){setStatus('⚠ '+err.message)}
+  e.target.value='';
+};
+$('clr').onclick=async()=>{
+  if(!S.chs.length||S.run)return;
+  if(!confirm('Xóa toàn bộ truyện và tiến độ trong trình duyệt?'))return;
+  await safe_(()=>kvDelRange('ch:','ch;'));S.chs=[];S.meta=null;renderGrid();setStatus('Đã xóa.');
+};
+
+/* cài đặt */
+[['key','key'],['model','model'],['delay','delay'],['chunk','chunk'],['temp','temp'],['gloss','glossary'],['sys','sys']].forEach(([id,k])=>{
+  $(id).addEventListener('input',()=>{S.set[k]=$(id).value;persistSet()});
+});
+$('nsfw').onchange=()=>{S.set.nsfw=$('nsfw').checked;persistSet()};
+$('showKey').onclick=()=>{const k=$('key');k.type=k.type==='password'?'text':'password';$('showKey').textContent=k.type==='password'?'Hiện':'Ẩn'};
+$('resetSys').onclick=()=>{$('sys').value=S.set.sys=DEFAULT_SYS;persistSet()};
+$('testKey').onclick=async()=>{
+  const m=$('keyMsg');m.textContent='Đang thử...';
+  try{
+    const r=await gemini('Trả về mảng JSON gồm đúng 1 chuỗi là bản viết lại tự nhiên của câu đầu vào.','<<1>> ngươi kia, đứng lại cho ta',null);
+    m.textContent='✓ Key dùng được. Model trả lời: '+r.slice(0,120);
+  }catch(e){m.textContent='⚠ '+e.message}
+};
+
+/* PWA */
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* khởi động */
+(async()=>{
+  try{
+    const s=await kvGet('set');if(s)Object.assign(S.set,s);
+    S.meta=(await kvGet('meta'))||null;
+    S.chs=await kvRange('ch:','ch;');
+    S.chs.forEach(c=>{if(c.status==='running')c.status='pending'});
+  }catch(e){dbOK=false;log('⚠ Trình duyệt không cho lưu dữ liệu: tiến độ sẽ mất khi đóng trang — hãy dùng "Lưu file tiến độ".')}
+  ['key','model','delay','chunk','temp'].forEach(k=>{$(k).value=S.set[k]});
+  $('gloss').value=S.set.glossary;$('sys').value=S.set.sys;$('nsfw').checked=!!S.set.nsfw;
+  renderGrid();
+  if(S.chs.length)setStatus('Đã khôi phục tiến độ lần trước. Bấm Bắt đầu để chạy tiếp.');
+})();
+</script>
+</body>
+</html>
